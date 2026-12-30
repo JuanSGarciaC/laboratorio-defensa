@@ -1,9 +1,10 @@
 # Levanta el laboratorio en http://localhost:8095 (otro puerto: LAB_PORT).
 # El objetivo vulnerable no queda accesible desde fuera; para probarlo a mano con curl, OBJETIVO_EXPUESTO=true.
+# El puerto solo escucha en esta máquina: abrir el objetivo no lo expone a la red local.
 services:
   app:
     build: .
-    ports: ["${LAB_PORT:-8095}:8000"]
+    ports: ["127.0.0.1:${LAB_PORT:-8095}:8000"]
     environment:
       OBJETIVO_EXPUESTO: "${OBJETIVO_EXPUESTO:-false}"
       LIMITE_POR_MINUTO: "${LIMITE_POR_MINUTO:-30}"

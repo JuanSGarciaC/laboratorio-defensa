@@ -1,4 +1,9 @@
+import asyncio
+from pathlib import Path
+
+import httpx
 import pytest
+import yaml
 from fastapi.testclient import TestClient
 
 from app.main import crea_app
@@ -103,3 +108,18 @@ def test_ajustes_fuera_de_limites_se_rechazan(c, cuerpo):
 def test_ajustes_solo_en_ataques_que_los_admiten(c):
     r = lanza(c, {"intentos": 1}, id="inyeccion-sql")
     assert r.status_code == 422 and r.json()["detail"] == "Este ataque no admite ajustes."
+
+
+def test_dos_primeras_visitas_a_la_vez_no_duplican_la_matriz():
+    async def visitas():
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=crea_app()), base_url="http://lab") as cliente:
+            await asyncio.gather(*(cliente.get("/api/matriz") for _ in range(3)))
+            return (await cliente.get("/api/matriz")).json()
+
+    assert len(asyncio.run(visitas())) == 7
+
+
+def test_docker_solo_publica_el_puerto_en_esta_maquina():
+    # Con OBJETIVO_EXPUESTO=true, un puerto en 0.0.0.0 dejaría el objetivo vulnerable a toda la red local.
+    compose = yaml.safe_load((Path(__file__).resolve().parents[2] / "docker-compose.yml").read_text(encoding="utf-8"))
+    assert all(p.startswith("127.0.0.1:") for p in compose["services"]["app"]["ports"])

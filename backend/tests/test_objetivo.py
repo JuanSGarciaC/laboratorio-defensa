@@ -1,3 +1,5 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -124,3 +126,19 @@ def test_cabeceras_de_seguridad_solo_en_endurecida(c):
     h = c.get("/endurecida/inicio").headers
     assert h["x-frame-options"] == "DENY" and "frame-ancestors 'none'" in h["content-security-policy"]
     assert h["x-content-type-options"] == "nosniff"
+
+
+def test_lanzar_los_intentos_a_la_vez_no_salta_el_bloqueo():
+    c = TestClient(crea_objetivo(reloj=lambda: 0.0))
+    claves = [f"mala{i}" for i in range(20)]
+    with ThreadPoolExecutor(20) as hilos:
+        estados = list(hilos.map(lambda k: c.post("/endurecida/login", json={"usuario": "admin", "clave": k}).status_code, claves))
+    assert estados.count(401) == 5 and estados.count(429) == 15
+
+
+@pytest.mark.parametrize("siguiente", ["/\t/phishing.invalid", "/\n/phishing.invalid", "\t//phishing.invalid", " //phishing.invalid", "/\r\\phishing.invalid", "///phishing.invalid"])
+def test_la_endurecida_no_redirige_fuera_con_caracteres_que_el_navegador_quita(c, siguiente):
+    destino = c.get("/endurecida/salir", params={"siguiente": siguiente}, follow_redirects=False).headers["location"]
+    # El navegador quita tabuladores y saltos de línea de una URL y trata "\\" como "/".
+    limpio = destino.translate({9: None, 10: None, 13: None}).strip().replace("\\", "/")
+    assert limpio.startswith("/") and not limpio.startswith("//")
