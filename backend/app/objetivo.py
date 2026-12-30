@@ -9,6 +9,7 @@ import html
 import inspect
 import os
 import sqlite3
+import threading
 import time
 from pathlib import Path
 from typing import Callable, Literal
@@ -23,6 +24,7 @@ LAB = (Path(__file__).parent / "lab").resolve()
 PUBLICO = LAB / "publico"
 
 _SAL = os.urandom(16)
+_CANDADO = threading.Lock()
 
 
 def _hash(clave: str) -> str:
@@ -39,7 +41,8 @@ _SESIONES = {"sesion-cliente-lab": "cliente"}  # sesión simulada: el token iden
 
 
 def _base() -> sqlite3.Connection:
-    db = sqlite3.connect(":memory:", check_same_thread=False)
+    # Sin caché de sentencias: dos peticiones a la vez compartirían la misma y SQLite falla.
+    db = sqlite3.connect(":memory:", check_same_thread=False, cached_statements=0)
     db.execute("CREATE TABLE productos (nombre TEXT, precio INTEGER)")
     db.execute("CREATE TABLE usuarios (usuario TEXT, email TEXT, clave TEXT)")
     db.execute("CREATE TABLE pedidos (id INTEGER, dueno TEXT, producto TEXT, direccion TEXT)")
@@ -98,13 +101,15 @@ def login_vulnerable(db, fallos, ahora, usuario, clave):
 
 def login_endurecida(db, fallos, ahora, usuario, clave):
     # Cinco fallos en un minuto bloquean la cuenta, aunque la sexta contraseña sea la buena.
-    recientes = [t for t in fallos.get(usuario, []) if ahora - t < 60]
-    if len(recientes) >= 5:
-        return 429
-    if _clave_correcta(db, usuario, clave):
-        return 200
-    fallos[usuario] = recientes + [ahora]
-    return 401
+    # De uno en uno: sin el candado, muchos intentos a la vez pasarían antes de que suba la cuenta.
+    with _CANDADO:
+        recientes = [t for t in fallos.get(usuario, []) if ahora - t < 60]
+        if len(recientes) >= 5:
+            return 429
+        if _clave_correcta(db, usuario, clave):
+            return 200
+        fallos[usuario] = recientes + [ahora]
+        return 401
 
 
 # --- Pedidos (IDOR) -----------------------------------------------------------

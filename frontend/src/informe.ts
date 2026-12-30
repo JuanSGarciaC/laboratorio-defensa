@@ -5,6 +5,9 @@ const MODOS: Modo[] = ["vulnerable", "endurecida"];
 // Las cargas van en celdas de tabla: se escapan la barra vertical y los acentos graves.
 const celda = (s: string) => `\`${s.replace(/`/g, "ˋ").replace(/\|/g, "\\|")}\``;
 
+// Las cargas pueden ser HTML (la del XSS lo es): en texto corrido, un visor de Markdown se las comería o las ejecutaría.
+const texto = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+
 // B7: informe en Markdown con la estructura de un experimento, generado con los datos reales de la ejecución.
 export function informe(ataque: Ataque, duelo: Record<Modo, Ejecucion>, fecha = new Date()): string {
   const total = Math.max(...MODOS.map((m) => duelo[m].pasos.length));
@@ -33,7 +36,7 @@ export function informe(ataque: Ataque, duelo: Record<Modo, Ejecucion>, fecha = 
     "",
     `- La misma carga contra \`/vulnerable/${ataque.funcion}\` y \`/endurecida/${ataque.funcion}\`, dentro del proceso: ninguna petición sale a la red.`,
     `- ${total} ${total === 1 ? "petición" : "peticiones"} ${p0.metodo} ${p0.ruta}.`,
-    `- Prueba objetiva de éxito: ${criterio(ataque)}.`,
+    `- Prueba objetiva de éxito: ${texto(criterio(ataque))}.`,
     "",
     "## Resultado",
     "",
@@ -45,7 +48,7 @@ export function informe(ataque: Ataque, duelo: Record<Modo, Ejecucion>, fecha = 
     "",
     "## Conclusión",
     "",
-    ...MODOS.map((m) => `- ${resumen(ataque, m, duelo[m])}${porque(ataque, m, duelo[m]) ? ` ${porque(ataque, m, duelo[m])}` : ""}`),
+    ...MODOS.map((m) => `- ${texto(resumen(ataque, m, duelo[m]))}${porque(ataque, m, duelo[m]) ? ` ${porque(ataque, m, duelo[m])}` : ""}`),
     "",
     confirma ? "La hipótesis se confirma: la corrección cierra el fallo frente a esta carga." : "La hipótesis no se confirma: revisa el resultado de cada versión.",
     "",

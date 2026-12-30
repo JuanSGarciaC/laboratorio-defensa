@@ -31,7 +31,8 @@ el ritmo es de presentación (la ejecución entera dura milisegundos).*
 - **Los ataques no salen del proceso.** El lanzador no recibe ninguna URL: llama a la aplicación objetivo dentro
   del mismo proceso (`httpx.ASGITransport`). Son peticiones HTTP completas que pasan por los manejadores reales,
   pero no hay forma de apuntarlas a otro sitio. Es un límite de estructura, no una validación.
-- **El objetivo no es accesible desde fuera** salvo que se abra a mano en local (`OBJETIVO_EXPUESTO=true`).
+- **El objetivo no es accesible desde fuera** salvo que se abra a mano en local (`OBJETIVO_EXPUESTO=true`); aun así,
+  Docker publica el puerto solo en `127.0.0.1`.
 - **No es** un escáner, un WAF ni una herramienta para probar sistemas ajenos.
 
 ## Los ataques
@@ -165,19 +166,19 @@ curl "http://localhost:8000/objetivo/vulnerable/archivo?nombre=../secreto.txt"
 ## Pruebas
 
 ```powershell
-cd backend; ..\.venv\Scripts\python -m pytest -q          # 77 pruebas, ninguna toca la red
+cd backend; ..\.venv\Scripts\python -m pytest -q          # 86 pruebas, ninguna toca la red
 ```
 
 Cubren las seis rutas en los dos modos, que ningún modo lee fuera de `lab/` (rutas absolutas, de Windows, con byte
 nulo), que la base no se puede modificar, que la endurecida no redirige fuera (`https://`, `//`, `/\`, `javascript:`),
-cada ataque contra cada modo, el aislamiento entre ejecuciones, los límites de los ajustes, que un ajuste no cambia la
+que veinte contraseñas a la vez no se saltan el bloqueo, cada ataque contra cada modo, el aislamiento entre ejecuciones, los límites de los ajustes, que un ajuste no cambia la
 ruta, el límite de uso y que el objetivo queda cerrado por defecto.
 
 Extremo a extremo, en un navegador real, contra el laboratorio en marcha (Docker o uvicorn en el 8095):
 
 ```powershell
 $env:LIMITE_POR_MINUTO = "1000"            # antes de arrancar el servidor: la suite lanza más de 30 ataques por minuto
-uv run --with pytest --with playwright pytest e2e -q                 # 22 pruebas; en local, $env:BROWSER_CHANNEL = "msedge"
+uv run --with pytest --with playwright pytest e2e -q                 # 23 pruebas; en local, $env:BROWSER_CHANNEL = "msedge"
 uv run --with playwright --with pillow scripts/capturas.py           # regenera las capturas y el GIF de docs/img
 ```
 

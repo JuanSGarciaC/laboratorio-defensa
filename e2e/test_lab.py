@@ -104,6 +104,18 @@ def test_el_informe_se_exporta_en_markdown(page: Page):
     assert "La hipótesis se confirma" in texto
 
 
+def test_el_informe_del_xss_no_lleva_la_carga_viva(page: Page):
+    abrir(page)
+    page.get_by_role("button", name=ATAQUES["xss-reflejado"]).click()
+    page.get_by_role("button", name=LANZAR).click()
+    with page.expect_download() as descarga:
+        page.get_by_role("button", name="↓ Exportar informe (.md)").click()
+    texto = open(descarga.value.path(), encoding="utf-8").read()
+    # Solo aparece sin escapar como código, en la tabla; en el texto, un visor de Markdown la ejecutaría o la borraría.
+    assert "| 1 | `q=<script>alert(1)</script>` |" in texto
+    assert texto.count("<script>") == 1 and "&lt;script>alert(1)" in texto
+
+
 def test_la_guia_sale_la_primera_vez_y_se_puede_volver_a_ver(page: Page):
     ctx = page.context.browser.new_context(viewport={"width": 1360, "height": 1000}, reduced_motion="reduce")
     nueva = ctx.new_page()

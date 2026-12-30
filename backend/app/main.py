@@ -75,11 +75,11 @@ def crea_app() -> FastAPI:
     @app.get("/api/matriz")
     async def ver_matriz():
         if not matriz:  # se calcula una vez: el catálogo y el objetivo son deterministas
-            matriz.extend([
+            matriz[:] = [  # sustituye, no añade: dos primeras visitas a la vez calculan las dos
                 {"ataque": a.id, "nombre": a.nombre,
                  "vulnerable": (await lanzar(a, "vulnerable")).exito, "endurecida": (await lanzar(a, "endurecida")).exito}
                 for a in ATAQUES.values()
-            ])
+            ]
         return matriz
 
     if expuesto:  # solo para probar a mano en local; la demo pública lo deja cerrado
